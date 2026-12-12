@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{.Name}}-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{.Name}}-api
+  template:
+    metadata:
+      labels:
+        app: {{.Name}}-api
+    spec:
+      containers:
+        - name: api
+          image: {{.Name}}:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SERVICE_NAME
+              value: {{.Name}}
+            - name: HTTP_ADDR
+              value: ":8080"
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Name}}-db
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Name}}-db
+                  key: password
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Name}}-db
+                  key: database
+            - name: DATABASE_URL
+              value: "postgres://$(DB_USER):$(DB_PASSWORD)@{{.Name}}-postgres:5432/$(DB_NAME)?sslmode=disable"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{.Name}}-api
+  labels:
+    app: {{.Name}}-api
+spec:
+  type: NodePort
+  selector:
+    app: {{.Name}}-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30081

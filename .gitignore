@@ -1,0 +1,8 @@
+bin/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+examples/*/.env
+examples/*/coverage.out
